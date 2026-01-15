@@ -2,192 +2,162 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nebula Alpha | Persistent Space Sim</title>
+    <title>SpaceAlpha | Core Prototype</title>
     <style>
-        :root { --glow: #00ffcc; --bg: #0b0e14; --panel: #151921; }
-        body { background: var(--bg); color: var(--glow); font-family: 'Courier New', monospace; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
+        :root { --main: #00ffcc; --bg: #05070a; --panel: #0d1117; --danger: #ff3366; }
+        body { background: var(--bg); color: var(--main); font-family: 'Segoe UI', monospace; margin: 0; display: flex; justify-content: center; height: 100vh; overflow: hidden; }
         
-        #game-container { background: var(--panel); border: 1px solid var(--glow); padding: 20px; border-radius: 8px; width: 90%; max-width: 500px; box-shadow: 0 0 20px rgba(0,255,204,0.1); }
-        
-        .header { display: flex; justify-content: space-between; border-bottom: 1px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
-        .currency { color: #ffd700; font-weight: bold; }
+        #ui-wrapper { width: 900px; display: grid; grid-template-columns: 250px 1fr; grid-template-rows: 60px 1fr 150px; gap: 10px; padding: 20px; }
 
-        /* Tabs */
-        .tab-bar { display: flex; gap: 5px; margin-bottom: 20px; }
-        .tab-btn { flex: 1; background: none; border: 1px solid var(--glow); color: var(--glow); padding: 8px; cursor: pointer; font-size: 0.8rem; }
-        .tab-btn.active { background: var(--glow); color: var(--bg); font-weight: bold; }
-        
-        .page { display: none; min-height: 250px; }
-        .page.active { display: block; }
+        /* Header & Stats */
+        header { grid-column: 1 / 3; border: 1px solid var(--main); display: flex; align-items: center; padding: 0 20px; justify-content: space-between; background: var(--panel); }
+        .currency-box { display: flex; gap: 20px; font-weight: bold; }
 
-        .stat-row { display: flex; justify-content: space-between; margin-bottom: 10px; }
-        .btn { background: var(--glow); color: var(--bg); border: none; padding: 12px; width: 100%; cursor: pointer; font-weight: bold; margin-top: 10px; text-transform: uppercase; }
-        .btn:disabled { background: #333; color: #666; cursor: not-allowed; }
+        /* Sidebar - Production */
+        aside { border: 1px solid #333; background: var(--panel); padding: 15px; }
+        .build-card { border: 1px solid #444; padding: 10px; margin-bottom: 10px; transition: 0.2s; cursor: pointer; }
+        .build-card:hover { border-color: var(--main); background: #161b22; }
+        .build-card h4 { margin: 0; font-size: 0.9rem; }
+        .build-card small { color: #888; }
+
+        /* Main Viewport */
+        main { border: 1px solid #333; background: #000; position: relative; padding: 20px; overflow-y: auto; }
+        .market-window { background: #0d1117; border-left: 4px solid var(--main); padding: 15px; }
+
+        /* Terminal Log */
+        footer { grid-column: 1 / 3; background: #000; border: 1px solid #333; padding: 10px; font-size: 0.8rem; color: #666; overflow-y: scroll; }
         
-        #game-log { background: #000; height: 80px; overflow-y: auto; padding: 10px; font-size: 0.75rem; border: 1px solid #222; margin-top: 20px; color: #888; }
-        .save-tag { font-size: 0.6rem; text-align: center; margin-top: 10px; opacity: 0.5; }
+        /* Utils */
+        .btn-action { background: var(--main); color: #000; border: none; padding: 10px; cursor: pointer; width: 100%; font-weight: bold; margin-top: 10px; }
+        .btn-action:disabled { background: #333; cursor: not-allowed; }
+        .progress-bar { width: 100%; height: 4px; background: #222; margin-top: 8px; }
+        .progress-fill { height: 100%; background: var(--main); width: 0%; }
     </style>
 </head>
 <body>
 
-    <div id="game-container">
-        <div class="header">
-            <div><small>ORE:</small> <span id="res-count">0</span></div>
-            <div class="currency"><small>CREDITS:</small> $<span id="credit-count">100</span></div>
+<div id="ui-wrapper">
+    <header>
+        <div style="font-size: 1.2rem; letter-spacing: 2px;">SPACEALPHA::CORE</div>
+        <div class="currency-box">
+            <span>ORE: <span id="val-ore">0</span></span>
+            <span style="color: #ffd700;">CREDITS: $<span id="val-credits">100</span></span>
         </div>
+    </header>
 
-        <div class="tab-bar">
-            <button class="tab-btn active" onclick="showPage('home')">COMMAND</button>
-            <button class="tab-btn" onclick="showPage('market')">MARKET</button>
-            <button class="tab-btn" onclick="showPage('galaxy')">GALAXY</button>
+    <aside>
+        <div style="font-size: 0.8rem; margin-bottom: 15px; color: #888;">INFRASTRUCTURE</div>
+        <div class="build-card" onclick="buyWorker('engineer')">
+            <h4>Extraction Plant</h4>
+            <small id="cost-engineer">Cost: $10</small>
+            <div class="progress-bar"><div id="prog-engineer" class="progress-fill"></div></div>
         </div>
-
-        <div id="home" class="page active">
-            <div class="stat-row"><span>Engineers:</span> <span id="unit-count">1</span></div>
-            <div class="stat-row"><span>Production:</span> <span>+<span id="res-rate">0</span>/sec</span></div>
-            <button class="btn" onclick="gather()">Extract Ore</button>
-            <button class="btn" id="buy-unit" onclick="buyUnit()">Hire Engineer ($<span id="unit-cost">10</span>)</button>
+        <div class="build-card" onclick="buyWorker('scientist')">
+            <h4>Research Lab</h4>
+            <small id="cost-scientist">Cost: $100</small>
+            <div class="progress-bar"><div id="prog-scientist" class="progress-fill"></div></div>
         </div>
+    </aside>
 
-        <div id="market" class="page">
-            <div class="stat-row"><span>Market Status:</span> <span id="market-trend">STABLE</span></div>
-            <div style="background: #000; padding: 15px; border: 1px dashed var(--glow); margin: 10px 0;">
-                <div class="stat-row"><span>Price per Unit:</span> <strong>$<span id="ore-price">10.00</span></strong></div>
+    <main id="viewport">
+        <div id="market-view" class="market-window">
+            <h3>GLOBAL EXCHANGE</h3>
+            <p>Current Ore Value: <strong id="ore-price">$10.00</strong></p>
+            <div id="price-trend" style="font-size: 0.8rem;">Market: STABLE</div>
+            <button class="btn-action" onclick="tradeAll()">LIQUIDATE ALL ASSETS</button>
+        </div>
+        <div style="margin-top: 20px;">
+            <h3>FLEET STATUS</h3>
+            <div id="fleet-stats" style="font-size: 0.9rem; line-height: 1.6;">
+                Engineers: <span id="cnt-engineer">0</span><br>
+                Scientists: <span id="cnt-scientist">0</span><br>
+                Production Efficiency: <span id="val-eff">100%</span>
             </div>
-            <button class="btn" onclick="sellOre()">Sell All Ore</button>
-            <p style="font-size: 0.7rem; text-align: center; color: #666;">Prices fluctuate every 10 seconds.</p>
         </div>
+    </main>
 
-        <div id="galaxy" class="page">
-            <div class="stat-row"><span>Current Sector:</span> <span id="sector-name">Alpha-1</span></div>
-            <p style="font-size: 0.8rem;">Warping to new sectors provides a massive credit stimulus but consumes your current engineers.</p>
-            <button class="btn" id="travel-btn" onclick="startTravel()">Warp to Next Sector ($500)</button>
-            <div id="travel-timer" style="margin-top:10px; text-align:center; font-weight: bold;"></div>
-        </div>
+    <footer id="log">
+        [SYSTEM] Interface stabilized. Awaiting command...
+    </footer>
+</div>
 
-        <div id="game-log">System Initialized... Welcome Commander.</div>
-        <div id="save-tag" class="save-tag">Autosave: Active</div>
-    </div>
+<script>
+    // --- GAME ENGINE STATE ---
+    let game = {
+        ore: 0,
+        credits: 100,
+        price: 10,
+        lastPrice: 10,
+        workers: { engineer: 0, scientist: 0 },
+        costs: { engineer: 10, scientist: 100 },
+        rates: { engineer: 0.5, scientist: 0.05 }, // scientist increases efficiency
+        efficiency: 1.0
+    };
 
-    <script>
-        // --- GAME STATE ---
-        let state = {
-            resources: 0,
-            credits: 100,
-            units: 1,
-            unitCost: 10,
-            marketPrice: 10,
-            sector: 1
-        };
+    // --- CORE LOOP ---
+    function tick() {
+        // Production
+        let production = game.workers.engineer * game.rates.engineer * game.efficiency;
+        game.ore += production;
+        
+        // Efficiency Research
+        game.efficiency += (game.workers.scientist * game.rates.scientist) / 100;
 
-        // --- CORE ENGINE ---
-        function gather() {
-            state.resources += 1;
-            updateUI();
+        // Market Flux
+        let flux = (Math.random() * 2) - 1;
+        game.price = Math.max(2, Math.min(50, game.price + flux));
+
+        updateUI();
+    }
+
+    // --- ACTIONS ---
+    function buyWorker(type) {
+        if (game.credits >= game.costs[type]) {
+            game.credits -= game.costs[type];
+            game.workers[type]++;
+            game.costs[type] = Math.ceil(game.costs[type] * 1.5);
+            log(`Acquired ${type}. New cost: $${game.costs[type]}`);
         }
+    }
 
-        function buyUnit() {
-            if (state.credits >= state.unitCost) {
-                state.credits -= state.unitCost;
-                state.units += 1;
-                state.unitCost = Math.floor(state.unitCost * 1.4);
-                log("New Engineer assigned to extraction.");
-                updateUI();
-            }
+    function tradeAll() {
+        if (game.ore > 0) {
+            let payout = game.ore * game.price;
+            game.credits += payout;
+            log(`Market Order Executed: +$${payout.toFixed(2)}`);
+            game.ore = 0;
         }
+    }
 
-        function sellOre() {
-            if (state.resources >= 1) {
-                let gain = state.resources * state.marketPrice;
-                state.credits += gain;
-                log(`Sold ${Math.floor(state.resources)} ore for $${gain.toFixed(2)}`);
-                state.resources = 0;
-                updateUI();
-            }
-        }
+    // --- UI RENDERER ---
+    function updateUI() {
+        document.getElementById('val-ore').innerText = Math.floor(game.ore);
+        document.getElementById('val-credits').innerText = game.credits.toFixed(2);
+        document.getElementById('ore-price').innerText = `$${game.price.toFixed(2)}`;
+        
+        document.getElementById('cnt-engineer').innerText = game.workers.engineer;
+        document.getElementById('cnt-scientist').innerText = game.workers.scientist;
+        document.getElementById('val-eff').innerText = `${(game.efficiency * 100).toFixed(1)}%`;
 
-        function startTravel() {
-            if (state.credits >= 500) {
-                state.credits -= 500;
-                state.units = 1; // Warp resets crew (perish during travel)
-                state.unitCost = 10;
-                document.getElementById('travel-btn').disabled = true;
-                
-                let count = 5;
-                let timer = setInterval(() => {
-                    document.getElementById('travel-timer').innerText = `WARP IN PROGRESS: ${count}s`;
-                    count--;
-                    if (count < 0) {
-                        clearInterval(timer);
-                        state.sector++;
-                        state.credits += 1500; // Sector bonus
-                        document.getElementById('travel-timer').innerText = "";
-                        document.getElementById('sector-name').innerText = `Alpha-${state.sector}`;
-                        log(`Arrived in Sector Alpha-${state.sector}. Received $1500 stimulus.`);
-                        updateUI();
-                    }
-                }, 1000);
-            }
-        }
+        document.getElementById('cost-engineer').innerText = `Cost: $${game.costs.engineer}`;
+        document.getElementById('cost-scientist').innerText = `Cost: $${game.costs.scientist}`;
 
-        // --- MARKET FLUX ---
-        function fluxMarket() {
-            let change = (Math.random() * 10) - 5; 
-            state.marketPrice = Math.max(2, Math.min(40, state.marketPrice + change));
-            
-            let trend = document.getElementById('market-trend');
-            if(state.marketPrice > 25) { trend.innerText = "BULLISH"; trend.style.color = "#00ffcc"; }
-            else if(state.marketPrice < 10) { trend.innerText = "BEARISH"; trend.style.color = "#ff3366"; }
-            else { trend.innerText = "STABLE"; trend.style.color = "#888"; }
-            
-            document.getElementById('ore-price').innerText = state.marketPrice.toFixed(2);
-        }
+        // Market trend visual
+        let trend = document.getElementById('price-trend');
+        if (game.price > game.lastPrice) { trend.innerText = "Market: RISING ↑"; trend.style.color = "#00ffcc"; }
+        else { trend.innerText = "Market: FALLING ↓"; trend.style.color = "#ff3366"; }
+        game.lastPrice = game.price;
+    }
 
-        // --- UI & TABS ---
-        function showPage(pageId) {
-            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById(pageId).classList.add('active');
-            event.target.classList.add('active');
-        }
+    function log(msg) {
+        const logger = document.getElementById('log');
+        logger.innerHTML = `[${new Date().toLocaleTimeString()}] ${msg}<br>` + logger.innerHTML;
+    }
 
-        function updateUI() {
-            document.getElementById('res-count').innerText = Math.floor(state.resources);
-            document.getElementById('credit-count').innerText = Math.floor(state.credits);
-            document.getElementById('unit-count').innerText = state.units;
-            document.getElementById('res-rate').innerText = (state.units * 0.5).toFixed(1);
-            document.getElementById('unit-cost').innerText = state.unitCost;
-            
-            document.getElementById('buy-unit').disabled = state.credits < state.unitCost;
-            document.getElementById('travel-btn').disabled = state.credits < 500;
-        }
+    // Initialization
+    setInterval(tick, 1000);
+    log("Authentication successful. Welcome, Operator.");
+</script>
 
-        function log(msg) {
-            let l = document.getElementById('game-log');
-            l.innerHTML = `> ${msg}<br>${l.innerHTML}`;
-        }
-
-        // --- PERSISTENCE ---
-        function save() {
-            localStorage.setItem('nebulaAlphaSave', JSON.stringify(state));
-            document.getElementById('save-tag').innerText = "Last Autosave: " + new Date().toLocaleTimeString();
-        }
-
-        function load() {
-            let data = localStorage.getItem('nebulaAlphaSave');
-            if (data) {
-                state = JSON.parse(data);
-                updateUI();
-            }
-        }
-
-        // --- LOOPS ---
-        setInterval(() => { state.resources += (state.units * 0.5); updateUI(); }, 1000); // Production
-        setInterval(fluxMarket, 10000); // Market
-        setInterval(save, 30000); // Save
-
-        window.onload = load;
-    </script>
 </body>
 </html>
